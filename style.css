@@ -1334,6 +1334,15 @@ textarea::-webkit-scrollbar-track,
 
 .chk input { cursor: pointer; }
 
+/* 字符串编码：随下拉切换的子选项组（对齐 JSON 面板 .json-opts 分组样式） */
+.sc-opts {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+}
+.sc-opts[hidden] { display: none; }
+
 .status-line {
     font-size: 13px;
     color: var(--text-muted);

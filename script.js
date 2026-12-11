@@ -1288,22 +1288,44 @@
     const mainNav = document.getElementById('mainNav');
     const panels = document.querySelectorAll('.tab-panel');
 
+    // 旧 tab 名到新 tab 的兼容映射（Base64 / URL 已合并为字符串编码）
+    const LEGACY_TAB_MAP = { base64: 'strcodec', url: 'strcodec' };
+
+    // 字符串编码下拉子项高亮：只有当前确实停在 strcodec 面板时才点亮，
+    // 避免页面加载时 syncScMode 无条件执行导致 Base64 常驻高亮
+    function refreshCodecNavActive() {
+        const panel = document.querySelector('.tab-panel.active');
+        const active = panel && panel.dataset.panel === 'strcodec';
+        const codecEl = document.getElementById('scCodec');
+        const curCodec = codecEl ? codecEl.value : 'base64';
+        document.querySelectorAll('#codecNavDropdown .nav-dropdown-item').forEach(item => {
+            item.classList.toggle('active', !!active && item.dataset.codec === curCodec);
+        });
+    }
+
     function switchTab(tab) {
+        tab = LEGACY_TAB_MAP[tab] || tab;
         mainNav.querySelectorAll('.nav-item').forEach(a => {
             a.classList.toggle('active', a.dataset.tab === tab);
         });
         panels.forEach(p => {
             p.classList.toggle('active', p.dataset.panel === tab);
         });
-        // 同步 JSON 下拉菜单子项与父链接高亮
+        // 同步下拉菜单子项与父链接高亮
         document.querySelectorAll('.nav-dropdown-item').forEach(item => {
+            // 编码方式子项交给 refreshCodecNavActive 统一处理
+            if (item.dataset.codec) return;
             item.classList.toggle('active', item.dataset.tab === tab);
         });
+        refreshCodecNavActive();
         const caretLink = document.querySelector('#jsonNavDropdown .nav-link');
         if (caretLink) {
             caretLink.classList.toggle('active',
                 ['json', 'jsonpath', 'json5', 'jsonhero'].includes(tab));
         }
+        // 字符串编码下拉：父链接在三种编码方式下都保持高亮
+        const codecLink = document.querySelector('#codecNavDropdown .nav-link');
+        if (codecLink) codecLink.classList.toggle('active', tab === 'strcodec');
         localStorage.setItem('dev-tool-tab', tab);
         window.dispatchEvent(new CustomEvent('devtool:tabchange', { detail: { tab } }));
     }
@@ -1312,10 +1334,14 @@
         const a = e.target.closest('.nav-item, .nav-dropdown-item');
         if (!a) return;
         e.preventDefault();
+        // 下拉子项若指定了编码方式，先同步面板内的下拉
+        if (a.dataset.codec) {
+            scCodec.value = a.dataset.codec;
+            syncScMode();
+        }
         switchTab(a.dataset.tab);
         // 点击下拉子项后收起触屏展开态
-        const dd = document.getElementById('jsonNavDropdown');
-        if (dd && a.classList.contains('nav-dropdown-item')) dd.classList.remove('open');
+        document.querySelectorAll('.nav-dropdown.open').forEach(dd => dd.classList.remove('open'));
     });
 
     const savedTab = localStorage.getItem('dev-tool-tab');
@@ -1584,28 +1610,86 @@
     });
 
     // ================================================================
-    // ===================== Base64 =====================
+    // ============= 字符串编码（Base64 / URL / UTF-8）=============
     // ================================================================
-    const b64Left = document.getElementById('b64Left');
-    const b64Right = document.getElementById('b64Right');
-    const b64UrlSafe = document.getElementById('b64UrlSafe');
-    const b64NoPad = document.getElementById('b64NoPad');
-    const b64Status = document.getElementById('b64Status');
+    const scCodec = document.getElementById('scCodec');
+    const scLeft = document.getElementById('scLeft');
+    const scRight = document.getElementById('scRight');
+    const scStatus = document.getElementById('scStatus');
+    const scLeftTitle = document.getElementById('scLeftTitle');
+    const scRightTitle = document.getElementById('scRightTitle');
+    const scB64UrlSafe = document.getElementById('scB64UrlSafe');
+    const scB64NoPad = document.getElementById('scB64NoPad');
+    const scUtf8Format = document.getElementById('scUtf8Format');
+    const scB64Opts = document.getElementById('scB64Opts');
+    const scUrlOpts = document.getElementById('scUrlOpts');
+    const scUtf8Opts = document.getElementById('scUtf8Opts');
+    const scUrlParseWrap = document.getElementById('scUrlParseWrap');
 
-    function b64Encode(str) {
-        // UTF-8 安全编码
+    function scUrlMode() {
+        const r = document.querySelector('input[name="scUrlMode"]:checked');
+        return r ? r.value : 'component';
+    }
+
+    // 各编码方式的面板文案与占位提示
+    const SC_META = {
+        base64: {
+            left: '原文 / 输入',
+            right: 'Base64 结果',
+            leftPh: '在此输入文本',
+            rightPh: '在此粘贴 Base64 字符串以解码'
+        },
+        url: {
+            left: '原文',
+            right: '编码结果',
+            leftPh: '在此输入原文，如 https://a.com/?key=你好',
+            rightPh: '在此粘贴编码后字符串以解码'
+        },
+        utf8: {
+            left: '原文 / 字符',
+            right: 'UTF-8 字节',
+            leftPh: '在此输入文本',
+            rightPh: '在此粘贴 UTF-8 字节串，如 E4 BD A0'
+        }
+    };
+
+    function syncScMode() {
+        const mode = scCodec.value;
+        scB64Opts.hidden = mode !== 'base64';
+        scUrlOpts.hidden = mode !== 'url';
+        scUtf8Opts.hidden = mode !== 'utf8';
+        const meta = SC_META[mode];
+        scLeftTitle.textContent = meta.left;
+        scRightTitle.textContent = meta.right;
+        scLeft.placeholder = meta.leftPh;
+        scRight.placeholder = meta.rightPh;
+        scStatus.textContent = '就绪';
+        scStatus.style.color = '';
+        scUrlParseWrap.hidden = mode !== 'url';
+        // 同步导航下拉子项高亮（内部会判断当前是否停在字符串编码面板）
+        refreshCodecNavActive();
+    }
+
+    function scSetStatus(msg, ok) {
+        scStatus.textContent = msg;
+        scStatus.style.color = ok ? 'var(--success)' : 'var(--danger)';
+    }
+
+    // ---- Base64 ----
+    function scB64Encode(str) {
         const bytes = new TextEncoder().encode(str);
         let bin = '';
         bytes.forEach(b => bin += String.fromCharCode(b));
         let out = btoa(bin);
-        if (b64UrlSafe.checked) out = out.replace(/\+/g, '-').replace(/\//g, '_');
-        if (b64NoPad.checked) out = out.replace(/=+$/, '');
+        if (scB64UrlSafe.checked) out = out.replace(/\+/g, '-').replace(/\//g, '_');
+        if (scB64NoPad.checked) out = out.replace(/=+$/, '');
         return out;
     }
-    function b64Decode(str) {
-        let s = str.trim();
-        if (b64UrlSafe.checked) s = s.replace(/-/g, '+').replace(/_/g, '/');
-        // 补齐 padding
+    function scB64Decode(str) {
+        let s = str.replace(/\s+/g, '');
+        if (s === '') return '';
+        // URL Safe 字符一律先还原，兼容对手工粘贴的容错
+        s = s.replace(/-/g, '+').replace(/_/g, '/');
         const pad = s.length % 4;
         if (pad === 2) s += '==';
         else if (pad === 3) s += '=';
@@ -1616,69 +1700,97 @@
         return new TextDecoder().decode(bytes);
     }
 
-    document.querySelector('[data-action="b64-encode"]').addEventListener('click', () => {
-        try {
-            b64Right.value = b64Encode(b64Left.value);
-            b64Status.textContent = `编码成功，${b64Right.value.length} 字符`;
-            b64Status.style.color = 'var(--success)';
-        } catch (e) {
-            b64Status.textContent = '编码失败：' + e.message;
-            b64Status.style.color = 'var(--danger)';
+    // ---- UTF-8 ----
+    function scUtf8Encode(str) {
+        const bytes = new TextEncoder().encode(str);
+        const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0').toUpperCase());
+        switch (scUtf8Format.value) {
+            case 'rawhex':
+                return hex.join('');
+            case 'esc':
+                return bytes.length ? Array.from(bytes, b => '\\x' + b.toString(16).padStart(2, '0').toUpperCase()).join('') : '';
+            case 'percent':
+                return hex.map(h => '%' + h).join('');
+            case 'hex':
+            default:
+                return hex.join(' ');
         }
-    });
-    document.querySelector('[data-action="b64-decode"]').addEventListener('click', () => {
-        try {
-            b64Left.value = b64Decode(b64Right.value);
-            b64Status.textContent = `解码成功，${b64Left.value.length} 字符`;
-            b64Status.style.color = 'var(--success)';
-        } catch (e) {
-            b64Status.textContent = '解码失败：' + e.message;
-            b64Status.style.color = 'var(--danger)';
+    }
+    function scUtf8Decode(str) {
+        const raw = str.trim();
+        if (!raw) return '';
+        let bytes;
+        if (/%[0-9a-fA-F]{2}/.test(raw)) {
+            // 百分号格式
+            const matched = raw.match(/%[0-9a-fA-F]{2}/g) || [];
+            bytes = matched.map(h => parseInt(h.slice(1), 16));
+        } else {
+            // Hex（允许带空格、逗号、\x、0x、: 等分隔或前缀）
+            const cleaned = raw.replace(/\\x|0x/gi, ' ');
+            const hexParts = cleaned.replace(/[^0-9a-fA-F]/g, ' ').trim().split(/\s+/).filter(Boolean);
+            let hexStr = hexParts.join('');
+            if (hexStr === '') throw new Error('未找到合法的十六进制内容');
+            if (hexStr.length % 2 !== 0) throw new Error('十六进制长度必须为偶数');
+            if (!/^[0-9a-fA-F]*$/.test(hexStr)) throw new Error('包含非法十六进制字符');
+            bytes = [];
+            for (let i = 0; i < hexStr.length; i += 2) bytes.push(parseInt(hexStr.slice(i, i + 2), 16));
         }
-    });
-    document.querySelector('[data-action="b64-clear"]').addEventListener('click', () => {
-        b64Left.value = ''; b64Right.value = ''; b64Status.textContent = '就绪';
-        b64Status.style.color = '';
-    });
-
-    // ================================================================
-    // ===================== URL 编解码 =====================
-    // ================================================================
-    const urlLeft = document.getElementById('urlLeft');
-    const urlRight = document.getElementById('urlRight');
-    const urlStatus = document.getElementById('urlStatus');
-
-    function urlMode() {
-        const r = document.querySelector('input[name="urlMode"]:checked');
-        return r ? r.value : 'component';
+        const u8 = new Uint8Array(bytes);
+        return new TextDecoder('utf-8', { fatal: true }).decode(u8);
     }
 
-    document.querySelector('[data-action="url-encode"]').addEventListener('click', () => {
-        try {
-            const fn = urlMode() === 'uri' ? encodeURI : encodeURIComponent;
-            urlRight.value = fn(urlLeft.value);
-            urlStatus.textContent = '编码成功';
-            urlStatus.style.color = 'var(--success)';
-        } catch (e) {
-            urlStatus.textContent = '编码失败：' + e.message;
-            urlStatus.style.color = 'var(--danger)';
+    function scEncode() {
+        const mode = scCodec.value;
+        if (!scLeft.value) {
+            scRight.value = '';
+            scSetStatus('请输入内容', false);
+            return;
         }
-    });
-    document.querySelector('[data-action="url-decode"]').addEventListener('click', () => {
-        try {
-            const fn = urlMode() === 'uri' ? decodeURI : decodeURIComponent;
-            urlLeft.value = fn(urlRight.value);
-            urlStatus.textContent = '解码成功';
-            urlStatus.style.color = 'var(--success)';
-        } catch (e) {
-            urlStatus.textContent = '解码失败：' + e.message;
-            urlStatus.style.color = 'var(--danger)';
+        if (mode === 'base64') {
+            scRight.value = scB64Encode(scLeft.value);
+            scSetStatus(`Base64 编码成功，${scRight.value.length} 字符`, true);
+        } else if (mode === 'url') {
+            const fn = scUrlMode() === 'uri' ? encodeURI : encodeURIComponent;
+            scRight.value = fn(scLeft.value);
+            scSetStatus('URL 编码成功', true);
+        } else {
+            scRight.value = scUtf8Encode(scLeft.value);
+            scSetStatus(`UTF-8 编码成功，${scRight.value.replace(/\s+/g, '').length / 2} 字节`, true);
         }
+    }
+
+    function scDecode() {
+        const mode = scCodec.value;
+        if (!scRight.value) {
+            scLeft.value = '';
+            scSetStatus('请输入待解码内容', false);
+            return;
+        }
+        if (mode === 'base64') {
+            scLeft.value = scB64Decode(scRight.value);
+            scSetStatus(`Base64 解码成功，${scLeft.value.length} 字符`, true);
+        } else if (mode === 'url') {
+            const fn = scUrlMode() === 'uri' ? decodeURI : decodeURIComponent;
+            scLeft.value = fn(scRight.value);
+            scSetStatus('URL 解码成功', true);
+        } else {
+            scLeft.value = scUtf8Decode(scRight.value);
+            scSetStatus('UTF-8 解码成功', true);
+        }
+    }
+
+    document.querySelector('[data-action="sc-encode"]').addEventListener('click', () => {
+        try { scEncode(); } catch (e) { scSetStatus('编码失败：' + e.message, false); }
     });
-    document.querySelector('[data-action="url-clear"]').addEventListener('click', () => {
-        urlLeft.value = ''; urlRight.value = ''; urlStatus.textContent = '就绪';
-        urlStatus.style.color = '';
+    document.querySelector('[data-action="sc-decode"]').addEventListener('click', () => {
+        try { scDecode(); } catch (e) { scSetStatus('解码失败：' + e.message, false); }
     });
+    document.querySelector('[data-action="sc-clear"]').addEventListener('click', () => {
+        scLeft.value = ''; scRight.value = ''; scStatus.textContent = '就绪';
+        scStatus.style.color = '';
+    });
+    scCodec.addEventListener('change', syncScMode);
+    syncScMode(); // 初始化
 
     document.querySelector('[data-action="url-parse"]').addEventListener('click', () => {
         const raw = document.getElementById('urlParseInput').value.trim();
@@ -4483,18 +4595,25 @@ const diffLeftEl = document.getElementById('diffLeft');
     // ===================== 导航下拉菜单（触屏支持）=====================
     // ================================================================
     (function () {
-        const dropdown = document.getElementById('jsonNavDropdown');
-        if (!dropdown) return;
-        const link = dropdown.querySelector('.nav-link');
+        const dropdowns = document.querySelectorAll('.nav-dropdown');
+        if (!dropdowns.length) return;
         // 触屏设备：点击切换展开（hover 由 CSS 处理）
-        link.addEventListener('click', (e) => {
-            if (window.matchMedia('(hover: none)').matches) {
-                e.preventDefault();
-                dropdown.classList.toggle('open');
-            }
+        dropdowns.forEach(dropdown => {
+            const link = dropdown.querySelector('.nav-link');
+            if (!link) return;
+            link.addEventListener('click', (e) => {
+                if (window.matchMedia('(hover: none)').matches) {
+                    e.preventDefault();
+                    const willOpen = !dropdown.classList.contains('open');
+                    dropdowns.forEach(d => d.classList.remove('open'));
+                    if (willOpen) dropdown.classList.add('open');
+                }
+            });
         });
         document.addEventListener('click', (e) => {
-            if (!dropdown.contains(e.target)) dropdown.classList.remove('open');
+            dropdowns.forEach(d => {
+                if (!d.contains(e.target)) d.classList.remove('open');
+            });
         });
     })();
 

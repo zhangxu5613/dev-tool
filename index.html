@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>在线开发者工具箱 | JSON / Base64 / 时间戳 / 哈希 / 正则</title>
-    <meta name="description" content="免费在线开发者工具箱：JSON 格式化、Base64、URL 编解码、时间戳转换、哈希、UUID、正则测试等。" />
+    <title>在线开发者工具箱 | JSON / 字符串编码 / 时间戳 / 哈希 / 正则</title>
+    <meta name="description" content="免费在线开发者工具箱：JSON 格式化、字符串编码（Base64 / URL / UTF-8）、时间戳转换、哈希、UUID、正则测试等。" />
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" type="image/png" href="favicon.png" />
-    <link rel="stylesheet" href="style.css?v=70" />
+    <link rel="stylesheet" href="style.css?v=71" />
     <link rel="stylesheet" href="markdown-editor.css?v=1" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
 </head>
@@ -32,8 +32,14 @@
                 <a href="#" class="nav-item" data-tab="strfmt">字符串格式化</a>
                 <a href="#" class="nav-item" data-tab="http">HTTP 请求</a>
                 <a href="#" class="nav-item" data-tab="timestamp">时间戳转换</a>
-                <a href="#" class="nav-item" data-tab="base64">Base64</a>
-                <a href="#" class="nav-item" data-tab="url">URL 编解码</a>
+                <div class="nav-dropdown" id="codecNavDropdown">
+                    <a href="#" class="nav-item nav-link" data-tab="strcodec">字符串编码 <span class="nav-caret">▾</span></a>
+                    <div class="nav-dropdown-menu">
+                        <a href="#" class="nav-dropdown-item" data-tab="strcodec" data-codec="base64">Base64</a>
+                        <a href="#" class="nav-dropdown-item" data-tab="strcodec" data-codec="url">URL 编解码</a>
+                        <a href="#" class="nav-dropdown-item" data-tab="strcodec" data-codec="utf8">UTF-8</a>
+                    </div>
+                </div>
                 <a href="#" class="nav-item" data-tab="hash">哈希计算</a>
                 <a href="#" class="nav-item" data-tab="uuid">UUID 生成</a>
                 <a href="#" class="nav-item" data-tab="regex">正则测试</a>
@@ -653,71 +659,63 @@
             </div>
         </section>
 
-        <!-- ============ Base64 ============ -->
-        <section class="tab-panel" data-panel="base64">
+        <!-- ============ 字符串编码（Base64 / URL / UTF-8） ============ -->
+        <section class="tab-panel" data-panel="strcodec">
             <div class="tool-card">
-                <h2 class="tool-title">Base64 编解码</h2>
+                <h2 class="tool-title">字符串编码</h2>
                 <div class="options">
-                    <label class="chk"><input type="checkbox" id="b64UrlSafe" /> URL Safe（- _ 代替 + /）</label>
-                    <label class="chk"><input type="checkbox" id="b64NoPad" /> 不填充 =</label>
+                    <label class="field-inline">
+                        编码方式
+                        <select id="scCodec">
+                            <option value="base64" selected>Base64</option>
+                            <option value="url">URL 编解码</option>
+                            <option value="utf8">UTF-8</option>
+                        </select>
+                    </label>
+                    <span class="sc-opts" id="scB64Opts">
+                        <label class="chk"><input type="checkbox" id="scB64UrlSafe" /> URL Safe（- _ 代替 + /）</label>
+                        <label class="chk"><input type="checkbox" id="scB64NoPad" /> 不填充 =</label>
+                    </span>
+                    <span class="sc-opts" id="scUrlOpts" hidden>
+                        <label class="chk"><input type="radio" name="scUrlMode" value="component" checked /> encodeURIComponent</label>
+                        <label class="chk"><input type="radio" name="scUrlMode" value="uri" /> encodeURI</label>
+                    </span>
+                    <span class="sc-opts" id="scUtf8Opts" hidden>
+                        <label class="field-inline">
+                            输出格式
+                            <select id="scUtf8Format">
+                                <option value="hex" selected>Hex（E4 BD A0）</option>
+                                <option value="rawhex">Hex 无分隔（E4BDA0）</option>
+                                <option value="esc">反斜杠转义（\xE4\xBD\xA0）</option>
+                                <option value="percent">百分号（%E4%BD%A0）</option>
+                            </select>
+                        </label>
+                    </span>
                 </div>
                 <div class="dual-wrap">
                     <div class="dual-pane">
                         <div class="pane-header">
-                            <span class="pane-title">原文 / 输入</span>
-                            <button class="mini-btn" data-copy="#b64Left">复制</button>
+                            <span class="pane-title" id="scLeftTitle">原文 / 输入</span>
+                            <button class="mini-btn" data-copy="#scLeft">复制</button>
                         </div>
-                        <textarea id="b64Left" class="plain-area" placeholder="在此输入文本"></textarea>
+                        <textarea id="scLeft" class="plain-area" placeholder="在此输入文本"></textarea>
                     </div>
                     <div class="dual-actions">
-                        <button class="btn btn-primary" data-action="b64-encode">编码 →</button>
-                        <button class="btn" data-action="b64-decode">← 解码</button>
-                        <button class="btn btn-danger" data-action="b64-clear">清空</button>
+                        <button class="btn btn-primary" data-action="sc-encode">编码 →</button>
+                        <button class="btn" data-action="sc-decode">← 解码</button>
+                        <button class="btn btn-danger" data-action="sc-clear">清空</button>
                     </div>
                     <div class="dual-pane">
                         <div class="pane-header">
-                            <span class="pane-title">Base64 结果</span>
-                            <button class="mini-btn" data-copy="#b64Right">复制</button>
+                            <span class="pane-title" id="scRightTitle">编码结果</span>
+                            <button class="mini-btn" data-copy="#scRight">复制</button>
                         </div>
-                        <textarea id="b64Right" class="plain-area" placeholder="在此粘贴 Base64 字符串以解码"></textarea>
+                        <textarea id="scRight" class="plain-area" placeholder="在此粘贴编码结果以解码"></textarea>
                     </div>
                 </div>
-                <div class="status-line" id="b64Status">就绪</div>
-            </div>
-        </section>
+                <div class="status-line" id="scStatus">就绪</div>
 
-        <!-- ============ URL 编解码 ============ -->
-        <section class="tab-panel" data-panel="url">
-            <div class="tool-card">
-                <h2 class="tool-title">URL 编解码</h2>
-                <div class="options">
-                    <label class="chk"><input type="radio" name="urlMode" value="component" checked /> encodeURIComponent</label>
-                    <label class="chk"><input type="radio" name="urlMode" value="uri" /> encodeURI</label>
-                </div>
-                <div class="dual-wrap">
-                    <div class="dual-pane">
-                        <div class="pane-header">
-                            <span class="pane-title">原文</span>
-                            <button class="mini-btn" data-copy="#urlLeft">复制</button>
-                        </div>
-                        <textarea id="urlLeft" class="plain-area" placeholder="在此输入原文，如 https://a.com/?key=你好"></textarea>
-                    </div>
-                    <div class="dual-actions">
-                        <button class="btn btn-primary" data-action="url-encode">编码 →</button>
-                        <button class="btn" data-action="url-decode">← 解码</button>
-                        <button class="btn btn-danger" data-action="url-clear">清空</button>
-                    </div>
-                    <div class="dual-pane">
-                        <div class="pane-header">
-                            <span class="pane-title">编码结果</span>
-                            <button class="mini-btn" data-copy="#urlRight">复制</button>
-                        </div>
-                        <textarea id="urlRight" class="plain-area" placeholder="在此粘贴编码后字符串以解码"></textarea>
-                    </div>
-                </div>
-                <div class="status-line" id="urlStatus">就绪</div>
-
-                <div class="sub-section">
+                <div class="sub-section" id="scUrlParseWrap">
                     <h3>URL 组成分析</h3>
                     <div class="row">
                         <input type="text" id="urlParseInput" placeholder="例如：https://user:pw@example.com:8080/path/page?id=1&name=foo#top" />
@@ -1382,7 +1380,8 @@
                 <div class="feature-card"><div class="feature-icon">{}</div><h3>纯前端</h3><p>所有工具都在你的浏览器本地运行，数据不上传，安全可靠。</p></div>
                 <div class="feature-card"><div class="feature-icon">⚡</div><h3>即时响应</h3><p>输入变化时自动出结果，无需手动点击，操作流畅。</p></div>
                 <div class="feature-card"><div class="feature-icon">🌙</div><h3>深色主题</h3><p>支持明/暗双主题，长时间使用眼睛更舒适。</p></div>
-                <div class="feature-card"><div class="feature-icon">🧩</div><h3>多合一</h3><p>JSON、Base64、时间戳、哈希、UUID、正则，一站搞定。</p></div>
+            <div class="feature-card"><div class="feature-icon">🧩</div><h3>多合一</h3><p>JSON、字符串编码、时间戳、哈希、UUID、正则，一站搞定。</p></div>
+
             </div>
         </section>
     </main>
@@ -1407,7 +1406,7 @@
     <script src="https://cdn.jsdelivr.net/npm/dom-to-image-more@3.5.0/dist/dom-to-image-more.min.js"></script>
     <script src="jsonpath-plus.min.js"></script>
     <script src="json5.min.js"></script>
-    <script src="script.js?v=87"></script>
+    <script src="script.js?v=91"></script>
     <script src="markdown-editor.js?v=3"></script>
 
     <!-- 回到顶部按钮 -->
