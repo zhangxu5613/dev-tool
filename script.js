@@ -838,6 +838,37 @@
         tree.appendChild(makeNode('root', data, true));
     }
 
+    // 将节点值转为可复制的完整字符串（对象/数组输出完整 JSON）
+    function treeValueText(v) {
+        const t = typeOf(v);
+        if (t === 'bigint') return v.v;
+        if (t === 'string') return v;
+        if (t === 'object' || t === 'array') {
+            try { return safeJSONStringify(v, 2); } catch { return String(v); }
+        }
+        return String(v);
+    }
+
+    function makeCopyBtn(value) {
+        const btn = document.createElement('span');
+        btn.className = 'tree-copy';
+        btn.textContent = '复制';
+        btn.setAttribute('role', 'button');
+        btn.setAttribute('tabindex', '0');
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            copyText(treeValueText(value), '值');
+        });
+        btn.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                copyText(treeValueText(value), '值');
+            }
+        });
+        return btn;
+    }
+
     function makeNode(key, value, isRoot) {
         const t = typeOf(value);
         const node = document.createElement('div');
@@ -861,6 +892,7 @@
             const head = document.createElement('span');
             head.innerHTML = `${keyHTML}<span class="tk-punc">${open}</span><span class="tree-summary">${keys.length} ${t === 'array' ? '项' : '键'}</span>`;
             node.appendChild(head);
+            if (!isRoot) head.appendChild(makeCopyBtn(value));
 
             const children = document.createElement('div');
             children.className = 'tree-children';
@@ -881,6 +913,7 @@
         } else {
             node.style.paddingLeft = '16px';
             node.innerHTML = `${keyHTML}${valueHTML(value)}`;
+            if (!isRoot) node.appendChild(makeCopyBtn(value));
         }
         return node;
     }

@@ -1343,6 +1343,35 @@ textarea::-webkit-scrollbar-track,
 }
 .sc-opts[hidden] { display: none; }
 
+/* Tree copy button：默认隐藏，仅悬停当前行时显示该行按钮 */
+.tree-copy {
+    margin-left: 10px;
+    padding: 1px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: var(--text-muted);
+    cursor: pointer;
+    user-select: none;
+    opacity: 0;
+    transition: opacity 0.12s, background-color 0.12s, color 0.12s;
+}
+
+.tree-node:hover > .tree-copy,
+.tree-node:hover > span > .tree-copy,
+.tree-copy:focus-visible {
+    opacity: 1;
+}
+
+.tree-copy:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+}
+
+.tree-copy:hover {
+    background-color: var(--bg-muted);
+    color: var(--primary);
+}
+
 .status-line {
     font-size: 13px;
     color: var(--text-muted);
