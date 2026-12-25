@@ -579,6 +579,25 @@ select {
     padding-left: 22px;
 }
 
+/* 文本视图复制按钮：与树形视图一致，常显蓝底白字 */
+.output-text .jl-copy-btn {
+    display: inline-block;
+    margin-left: 10px;
+    cursor: pointer;
+    font-size: 12px;
+    color: #fff;
+    background: var(--primary);
+    border-radius: 5px;
+    padding: 1px 8px;
+    line-height: 1.5;
+    vertical-align: middle;
+    transition: background .15s;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+.output-text .jl-copy-btn:hover {
+    background: var(--primary-hover);
+}
+
 /* 删除按钮 - 默认隐藏，hover 时显示 */
 .output-text .jl-del-btn {
     display: none;
@@ -1343,33 +1362,28 @@ textarea::-webkit-scrollbar-track,
 }
 .sc-opts[hidden] { display: none; }
 
-/* Tree copy button：默认隐藏，仅悬停当前行时显示该行按钮 */
+/* Tree copy button：复用 .mini-btn 按钮样式，始终可见 */
 .tree-copy {
-    margin-left: 10px;
-    padding: 1px 8px;
-    border-radius: 4px;
-    font-size: 12px;
-    color: var(--text-muted);
-    cursor: pointer;
-    user-select: none;
-    opacity: 0;
-    transition: opacity 0.12s, background-color 0.12s, color 0.12s;
+    margin-left: 8px;
+    vertical-align: middle;
+    flex: none;
 }
 
-.tree-node:hover > .tree-copy,
-.tree-node:hover > span > .tree-copy,
-.tree-copy:focus-visible {
-    opacity: 1;
+.tree-node > .tree-copy,
+.tree-node > span > .tree-copy {
+    display: inline-block;
 }
 
-.tree-copy:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 1px;
+/* Tree delete button：默认隐藏，悬停当前行时显示 */
+.output-tree .tree-del {
+    display: none;
+    margin-left: 6px;
+    vertical-align: middle;
 }
 
-.tree-copy:hover {
-    background-color: var(--bg-muted);
-    color: var(--primary);
+.output-tree .tree-node:hover > .tree-del,
+.output-tree .tree-node:hover > span > .tree-del {
+    display: inline-block;
 }
 
 .status-line {

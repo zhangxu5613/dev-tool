@@ -527,7 +527,7 @@
         }
         const indent = getIndent();
         const frag = document.createDocumentFragment();
-        renderValueLines(frag, data, 0, indent, '', false);
+        renderValueLines(frag, data, 0, indent, '', false, [], true);
         output.appendChild(frag);
         const pretty = safeJSONStringify(data, indent);
         outputInfo.textContent = countInfo(pretty);
@@ -608,7 +608,7 @@
      * @param {boolean} trailingComma 行末是否加逗号
      * @param {Array} path 从根到当前元素的路径（用于删除功能）
      */
-    function renderValueLines(parent, value, depth, indentStr, keyPrefixHTML, trailingComma, path) {
+    function renderValueLines(parent, value, depth, indentStr, keyPrefixHTML, trailingComma, path, showCopy) {
         if (!path) path = [];
         const pad = indentStr.repeat(depth);
         const t = typeOf(value);
@@ -639,6 +639,7 @@
                       `<span class="fold-inline-btn expand-btn" title="展开">+</span>` +
                       `<span class="fold-placeholder"><span class="fold-type">${typeLabel}</span> <span class="tk-punc">${close}</span>${comma}<span class="fold-summary"> // ${summary}</span></span>`
                     : `<span class="tk-punc">${close}</span>${comma}`) +
+                (showCopy ? `<span class="jl-copy-btn" title="复制该值">复制</span>` : '') +
                 `<span class="jl-del-btn" title="删除">✕</span>`;
             wrap.appendChild(headLine);
 
@@ -653,7 +654,7 @@
                     const childKeyHTML = t === 'array'
                         ? ''
                         : `<span class="tk-key">"${escapeHTML(k)}"</span><span class="tk-punc">: </span>`;
-                    renderValueLines(body, value[k], depth + 1, indentStr, childKeyHTML, !isLast, [...path, k]);
+                    renderValueLines(body, value[k], depth + 1, indentStr, childKeyHTML, !isLast, [...path, k], showCopy);
                 });
                 wrap.appendChild(body);
 
@@ -710,10 +711,34 @@
             const line = document.createElement('div');
             line.className = 'jl';
             line.dataset.jsonPath = JSON.stringify(path);
-            line.innerHTML = `<span class="pad">${pad}</span>${keyPrefixHTML}${valueHTML(value)}${comma}<span class="jl-del-btn" title="删除">✕</span>`;
+            line.innerHTML = `<span class="pad">${pad}</span>${keyPrefixHTML}${valueHTML(value)}${comma}` +
+                (showCopy ? `<span class="jl-copy-btn" title="复制该值">复制</span>` : '') +
+                `<span class="jl-del-btn" title="删除">✕</span>`;
             parent.appendChild(line);
         }
     }
+
+    // 复制按钮事件委托（文本视图每行 key 后的“复制”按钮）
+    output.addEventListener('click', (e) => {
+        const copyBtn = e.target.closest('.jl-copy-btn');
+        if (!copyBtn) return;
+        e.stopPropagation();
+        // 向上查找有 data-json-path 的元素（基础值在 .jl 上，对象/数组在 .fold-block 上）
+        let el = copyBtn.parentElement;
+        while (el && el !== output) {
+            if (el.dataset.jsonPath) break;
+            el = el.parentElement;
+        }
+        if (!el || !el.dataset.jsonPath) return;
+        const path = JSON.parse(el.dataset.jsonPath);
+        if (path.length === 0) { copyText(treeValueText(currentObj), '值'); return; }
+        let obj = currentObj;
+        for (let i = 0; i < path.length; i++) {
+            if (obj === null || obj === undefined) break;
+            obj = obj[path[i]];
+        }
+        copyText(treeValueText(obj), '值');
+    });
 
     // 删除按钮事件委托
     output.addEventListener('click', (e) => {
@@ -835,7 +860,7 @@
     // ---------- Tree view ----------
     function buildTree(data) {
         tree.innerHTML = '';
-        tree.appendChild(makeNode('root', data, true));
+        tree.appendChild(makeNode('root', data, true, []));
     }
 
     // 将节点值转为可复制的完整字符串（对象/数组输出完整 JSON）
@@ -850,26 +875,40 @@
     }
 
     function makeCopyBtn(value) {
-        const btn = document.createElement('span');
-        btn.className = 'tree-copy';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mini-btn tree-copy';
         btn.textContent = '复制';
-        btn.setAttribute('role', 'button');
-        btn.setAttribute('tabindex', '0');
+        btn.title = '复制该值';
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
             copyText(treeValueText(value), '值');
         });
-        btn.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                e.stopPropagation();
-                copyText(treeValueText(value), '值');
-            }
+        return btn;
+    }
+
+    function makeTreeDelBtn(path) {
+        const btn = document.createElement('span');
+        btn.className = 'jl-del-btn tree-del';
+        btn.title = '删除';
+        btn.textContent = '✕';
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!path.length) { showToast('无法删除根元素', 'error'); return; }
+            let obj = currentObj;
+            for (let i = 0; i < path.length - 1; i++) obj = obj[path[i]];
+            const lastKey = path[path.length - 1];
+            if (Array.isArray(obj)) obj.splice(lastKey, 1);
+            else delete obj[lastKey];
+            renderFoldable(currentObj, false);
+            buildTree(currentObj);
+            showToast('已删除', 'success');
         });
         return btn;
     }
 
-    function makeNode(key, value, isRoot) {
+    function makeNode(key, value, isRoot, path) {
+        if (!path) path = [];
         const t = typeOf(value);
         const node = document.createElement('div');
         node.className = 'tree-node';
@@ -892,12 +931,15 @@
             const head = document.createElement('span');
             head.innerHTML = `${keyHTML}<span class="tk-punc">${open}</span><span class="tree-summary">${keys.length} ${t === 'array' ? '项' : '键'}</span>`;
             node.appendChild(head);
-            if (!isRoot) head.appendChild(makeCopyBtn(value));
+            if (!isRoot) {
+                head.appendChild(makeCopyBtn(value));
+                head.appendChild(makeTreeDelBtn(path));
+            }
 
             const children = document.createElement('div');
             children.className = 'tree-children';
             keys.forEach(k => {
-                children.appendChild(makeNode(k, value[k], false));
+                children.appendChild(makeNode(k, value[k], false, [...path, k]));
             });
             node.appendChild(children);
 
@@ -913,7 +955,10 @@
         } else {
             node.style.paddingLeft = '16px';
             node.innerHTML = `${keyHTML}${valueHTML(value)}`;
-            if (!isRoot) node.appendChild(makeCopyBtn(value));
+            if (!isRoot) {
+                node.appendChild(makeCopyBtn(value));
+                node.appendChild(makeTreeDelBtn(path));
+            }
         }
         return node;
     }
