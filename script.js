@@ -639,7 +639,7 @@
                       `<span class="fold-inline-btn expand-btn" title="展开">+</span>` +
                       `<span class="fold-placeholder"><span class="fold-type">${typeLabel}</span> <span class="tk-punc">${close}</span>${comma}<span class="fold-summary"> // ${summary}</span></span>`
                     : `<span class="tk-punc">${close}</span>${comma}`) +
-                (showCopy ? `<span class="jl-copy-btn" title="复制该值">复制</span>` : '') +
+                (showCopy ? `<span class="jl-copy-btn" title="复制该值"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>` : '') +
                 `<span class="jl-del-btn" title="删除">✕</span>`;
             wrap.appendChild(headLine);
 
@@ -712,7 +712,7 @@
             line.className = 'jl';
             line.dataset.jsonPath = JSON.stringify(path);
             line.innerHTML = `<span class="pad">${pad}</span>${keyPrefixHTML}${valueHTML(value)}${comma}` +
-                (showCopy ? `<span class="jl-copy-btn" title="复制该值">复制</span>` : '') +
+                (showCopy ? `<span class="jl-copy-btn" title="复制该值"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>` : '') +
                 `<span class="jl-del-btn" title="删除">✕</span>`;
             parent.appendChild(line);
         }
@@ -878,8 +878,9 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'mini-btn tree-copy';
-        btn.textContent = '复制';
+        btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
         btn.title = '复制该值';
+        btn.setAttribute('aria-label', '复制该值');
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
             copyText(treeValueText(value), '值');
